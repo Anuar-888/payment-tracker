@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Трекер работы</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root{
+    --bg: var(--tg-theme-bg-color, #ffffff);
+    --bg2: var(--tg-theme-secondary-bg-color, #f2f3f5);
+    --text: var(--tg-theme-text-color, #111111);
+    --hint: var(--tg-theme-hint-color, #8a8f98);
+    --accent: var(--tg-theme-button-color, #2f80ed);
+    --accent-text: var(--tg-theme-button-text-color, #ffffff);
+    --green: #22b35e;
+    --green-soft: rgba(34,179,94,.14);
+    --grey-soft: rgba(138,143,152,.16);
+    --red: #e5484d;
+    --radius: 16px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg2);color:var(--text);
+    font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+  .wrap{max-width:520px;margin:0 auto;padding:12px 12px 96px}
+  .tabs{display:flex;gap:6px;background:var(--bg);padding:4px;border-radius:12px;margin-bottom:12px}
+  .tab{flex:1;border:0;background:transparent;color:var(--hint);padding:9px;border-radius:9px;font-weight:600;font-size:14px}
+  .tab.on{background:var(--accent);color:var(--accent-text)}
+  .card{background:var(--bg);border-radius:var(--radius);padding:14px;margin-bottom:12px}
+  .nav{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .nav button{border:0;background:var(--bg2);color:var(--text);width:38px;height:38px;border-radius:50%;font-size:20px;line-height:1}
+  .nav .mid{text-align:center;flex:1}
+  .nav .t1{font-weight:700;font-size:17px}
+  .nav .t2{color:var(--hint);font-size:13px}
+  .todaybtn{border:0;background:transparent;color:var(--accent);font-size:13px;font-weight:600;padding:2px 0 0}
+  .badge{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;font-weight:600;font-size:13px}
+  .b-work{background:var(--green-soft);color:var(--green)}
+  .b-none{background:var(--grey-soft);color:var(--hint)}
+  .b-empty{border:1.5px dashed var(--hint);color:var(--hint)}
+  .center{text-align:center}
+  h3{margin:0 0 10px;font-size:15px}
+  .item{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--bg2)}
+  .item:first-child{border-top:0}
+  .item .dot{width:8px;height:8px;border-radius:50%;background:var(--green);margin-top:7px;flex:none}
+  .item .txt{flex:1}
+  .item .num{font-weight:600}
+  .item .note{color:var(--hint);font-size:14px}
+  .item .del{border:0;background:transparent;color:var(--hint);font-size:20px;line-height:1;padding:0 4px}
+  .empty{color:var(--hint);font-size:14px;text-align:center;padding:6px 0}
+  label{display:block;font-size:13px;color:var(--hint);margin:8px 0 4px}
+  input,textarea{width:100%;border:0;background:var(--bg2);color:var(--text);border-radius:12px;padding:11px 12px;font:inherit;outline:none}
+  textarea{resize:none;min-height:64px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .chip{border:0;background:var(--bg2);color:var(--text);padding:6px 10px;border-radius:999px;font-size:13px}
+  .btn{display:block;width:100%;border:0;border-radius:12px;padding:13px;font:inherit;font-weight:600;margin-top:10px}
+  .btn-main{background:var(--accent);color:var(--accent-text)}
+  .btn-soft{background:var(--bg2);color:var(--text)}
+  .btn-green{background:var(--green);color:#fff}
+  .row2{display:flex;gap:8px}.row2 .btn{flex:1}
+  .row2 .btn-soft{background:var(--bg)}
+  /* week strip */
+  .strip{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:12px}
+  .dcell{border:0;background:transparent;color:var(--text);padding:4px 0;border-radius:12px;display:flex;flex-direction:column;align-items:center;gap:4px;font:inherit}
+  .dcell.cur{background:var(--bg2)}
+  .dcell .wd{font-size:12px;color:var(--hint)}
+  .dcell .dd{font-size:12px;color:var(--hint)}
+  .circle{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px}
+  .c-work{background:var(--green);color:#fff}
+  .c-none{background:var(--grey-soft);color:var(--hint)}
+  .c-empty{border:1.5px dashed var(--hint);color:var(--hint)}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .stat{background:var(--bg);border-radius:var(--radius);padding:12px 10px;text-align:center}
+  .stat .v{font-size:20px;font-weight:800}
+  .stat .l{font-size:12px;color:var(--hint)}
+  .stat.money .v{color:var(--green)}
+  .bars{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;align-items:end;height:120px;margin-top:6px}
+  .bar{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px}
+  .bar .b{width:100%;max-width:28px;border-radius:8px 8px 4px 4px;background:var(--green);min-height:4px;transition:height .3s}
+  .bar .b.zero{background:var(--grey-soft)}
+  .bar .n{font-size:12px;font-weight:700}
+  .bar .w{font-size:11px;color:var(--hint)}
+  .dayline{padding:9px 0;border-top:1px solid var(--bg2);font-size:14px}
+  .dayline:first-child{border-top:0}
+  .dayline .h{font-weight:600}
+  .dayline .s{color:var(--hint)}
+  .paid{display:flex;align-items:center;justify-content:space-between}
+  .switch{position:relative;width:50px;height:30px;border-radius:999px;background:var(--grey-soft);border:0;transition:.2s}
+  .switch::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:.2s}
+  .switch.on{background:var(--green)}
+  .switch.on::after{left:23px}
+  .debt{display:flex;justify-content:space-between;align-items:center}
+  .debt .v{font-weight:800;font-size:18px;color:var(--red)}
+  .debt .v.ok{color:var(--green)}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:rgba(0,0,0,.8);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:.25s;pointer-events:none}
+  .toast.on{opacity:1}
+  .hidden{display:none !important}
+  .banner{font-size:14px;text-align:center;color:var(--hint)}
+  .loading{position:fixed;inset:0;background:var(--bg2);display:flex;align-items:center;justify-content:center;color:var(--hint);font-size:15px;z-index:9}
+  .switch:disabled{opacity:.6}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="tabs">
+    <button class="tab on" data-tab="day">День</button>
+    <button class="tab" data-tab="week">Неделя</button>
+  </div>
+  <div id="banner" class="card banner hidden"></div>
+
+  <!-- ДЕНЬ -->
+  <section id="v-day">
+    <div class="card">
+      <div class="nav">
+        <button id="dPrev">‹</button>
+        <div class="mid">
+          <div class="t1" id="dTitle"></div>
+          <div class="t2" id="dSub"></div>
+          <button class="todaybtn hidden" id="dToday">Вернуться к сегодня</button>
+        </div>
+        <button id="dNext">›</button>
+      </div>
+      <div class="center" style="margin-top:12px"><span id="dBadge" class="badge"></span></div>
+    </div>
+
+    <div class="card">
+      <h3>Сделано за день</h3>
+      <div id="dItems"></div>
+    </div>
+
+    <div class="card" id="addCard">
+      <h3>Добавить отчёт</h3>
+      <label>Номер отчёта</label>
+      <input id="fNum" inputmode="numeric" placeholder="например, 125">
+      <label>Что сделано</label>
+      <textarea id="fNote" maxlength="200" placeholder="расчётная часть, доработка…"></textarea>
+      <div class="chips">
+        <button class="chip">Новый отчёт</button>
+        <button class="chip">Расчётная часть</button>
+        <button class="chip">Доработка</button>
+        <button class="chip">Изменения</button>
+        <button class="chip">Аналоги</button>
+        <button class="chip">Фото</button>
+        <button class="chip">Договор</button>
+      </div>
+      <button class="btn btn-main" id="fAdd">Добавить</button>
+      <button class="btn btn-soft" id="fNone">Ничего не делал</button>
+    </div>
+
+    <button class="btn btn-green" id="dShare">Отправить отчёт за день</button>
+  </section>
+
+  <!-- НЕДЕЛЯ -->
+  <section id="v-week" class="hidden">
+    <div class="card">
+      <div class="nav">
+        <button id="wPrev">‹</button>
+        <div class="mid">
+          <div class="t1" id="wTitle"></div>
+          <div class="t2" id="wSub"></div>
+          <button class="todaybtn hidden" id="wToday">К текущей неделе</button>
+        </div>
+        <button id="wNext">›</button>
+      </div>
+      <div class="strip" id="wStrip"></div>
+    </div>
+
+    <div class="stats" style="margin-bottom:12px">
+      <div class="stat"><div class="v" id="sDays">0</div><div class="l">дней оплачено</div></div>
+      <div class="stat"><div class="v" id="sReports">0</div><div class="l">отчётов</div></div>
+      <div class="stat money"><div class="v" id="sMoney">0</div><div class="l">к оплате, ₸</div></div>
+    </div>
+
+    <div class="card">
+      <h3>Отчёты по дням</h3>
+      <div class="bars" id="wBars"></div>
+    </div>
+
+    <div class="card">
+      <h3>Что сделано</h3>
+      <div id="wList"></div>
+    </div>
+
+    <div class="card">
+      <div class="paid">
+        <div><b>Неделя оплачена</b><div class="t2" style="color:var(--hint);font-size:13px">отметь, когда дядя заплатит</div></div>
+        <button class="switch" id="wPaid"></button>
+      </div>
+    </div>
+
+    <div class="card debt">
+      <div><b>Не оплачено всего</b><div style="color:var(--hint);font-size:13px" id="debtSub"></div></div>
+      <div class="v" id="debtV">0 ₸</div>
+    </div>
+
+    <div class="card hidden" id="inviteCard">
+      <b>Доступ для дяди</b>
+      <div style="color:var(--hint);font-size:13px;margin-top:2px" id="inviteSub">Отправь ему ссылку — он сможет только смотреть</div>
+      <button class="btn btn-soft" id="inviteBtn">Пригласить дядю</button>
+    </div>
+
+    <div class="row2">
+      <button class="btn btn-soft" id="wCopy">Копировать</button>
+      <button class="btn btn-green" id="wShare">Отправить дяде</button>
+    </div>
+  </section>
+</div>
+<div class="toast" id="toast"></div>
+<div class="loading" id="loading">Загрузка…</div>
+
+<script>
+/* ====== НАСТРОЙКИ ====== */
+const API_URL = 'https://script.google.com/macros/s/AKfycbxgHAfO6Yc10VV_VgP4W5vg5NBH0u6QEuokY1WYm5I56L168X1h-Tjd54WtaJhLrNX6Cw/exec';          // адрес веб-приложения Google Apps Script
+const BOT_USERNAME = 'anuar_payment_tracker_bot';         // имя бота без @
+let RATE = 10000;                        // ₸ за рабочий день (сервер присылает свою)
+
+/* ====== Telegram ====== */
+const tg = window.Telegram && window.Telegram.WebApp;
+if (tg) { try { tg.ready(); tg.expand(); } catch(e){} }
+const inTG = !!(tg && tg.initData);
+const haptic = t => { try { tg && tg.HapticFeedback && tg.HapticFeedback.notificationOccurred(t); } catch(e){} };
+
+/* ====== Данные: общая база (Google Таблица) ======
+   DB.days["ГГГГ-ММ-ДД"] = {none:true} | {it:[{n:"125",t:"доработка"}]}
+   DB.paid = Set(понедельники оплаченных недель) */
+const DB = { days:{}, paid:new Set() };
+let ROLE = 'owner', INVITE = '', VIEWERS = [], OWNER_NAME = '';
+
+async function api(action, payload){
+  const r = await fetch(API_URL, {
+    method:'POST',
+    headers:{'Content-Type':'text/plain;charset=utf-8'},
+    body: JSON.stringify(Object.assign({}, payload||{}, {action, initData: tg.initData}))
+  });
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.error||'error');
+  if (j.rate) RATE = j.rate;
+  if (j.invite !== undefined) INVITE = j.invite;
+  if (j.viewers) VIEWERS = j.viewers;
+  return j;
+}
+async function sync(action, payload){
+  if (!inTG) return;                         // демо в обычном браузере — без сервера
+  try { await api(action, payload); }
+  catch(e){ toast('Не сохранилось, проверь интернет'); throw e; }
+}
+
+/* ====== Даты ====== */
+const WD  = ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
+const WDF = ['Понедельник','Вторник','Среда','Четверг','Пятница','Суббота','Воскресенье'];
+const MON = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+const pad = n => String(n).padStart(2,'0');
+const iso = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parse = s => { const [y,m,d]=s.split('-').map(Number); return new Date(y,m-1,d); };
+const addDays = (d,n) => { const x=new Date(d); x.setDate(x.getDate()+n); return x; };
+const wdi = d => (d.getDay()+6)%7;
+const monday = d => addDays(new Date(d.getFullYear(),d.getMonth(),d.getDate()), -wdi(d));
+const short = d => `${pad(d.getDate())}.${pad(d.getMonth()+1)}`;
+const full = d => `${pad(d.getDate())}.${pad(d.getMonth()+1)}.${d.getFullYear()}`;
+const num = n => n.toLocaleString('ru-RU').replace(/ /g,' ');
+const money = n => num(n) + ' ₸';
+const esc = s => String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today = () => { const n=new Date(); return new Date(n.getFullYear(),n.getMonth(),n.getDate()); };
+
+const isWork = day => !!(day && day.it && day.it.length);
+const itemText = it => (it.n ? `Отчёт №${it.n}` : 'Работа') + (it.t ? ` (${it.t})` : '');
+
+let curDay = today();
+let curWeek = monday(today());
+let dayData = null;
+
+/* ====== Вкладки ====== */
+document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
+  if (b.dataset.tab==='week') curWeek = monday(curDay);
+  showTab(b.dataset.tab);
+});
+function showTab(t){
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab===t));
+  $('v-day').classList.toggle('hidden', t!=='day');
+  $('v-week').classList.toggle('hidden', t!=='week');
+  t==='day' ? renderDay() : renderWeek();
+}
+
+/* ====== День ====== */
+function renderDay(){
+  dayData = DB.days[iso(curDay)] || null;
+  const isToday = iso(curDay)===iso(today());
+  $('dTitle').textContent = `${WDF[wdi(curDay)]}, ${curDay.getDate()} ${MON[curDay.getMonth()]}`;
+  $('dSub').textContent = isToday ? 'сегодня' : full(curDay);
+  $('dToday').classList.toggle('hidden', isToday);
+  const b = $('dBadge');
+  if (isWork(dayData)) { b.className='badge b-work'; b.textContent=`Оплачиваемый день · +${money(RATE)}`; }
+  else if (dayData && dayData.none) { b.className='badge b-none'; b.textContent='Ничего не делал · 0 ₸'; }
+  else { b.className='badge b-empty'; b.textContent='Ещё не заполнен'; }
+  const box = $('dItems');
+  const owner = ROLE==='owner';
+  if (isWork(dayData)) {
+    box.innerHTML = dayData.it.map((it,i)=>`
+      <div class="item"><span class="dot"></span>
+        <div class="txt"><div class="num">${it.n?'Отчёт №'+esc(it.n):'Работа'}</div>${it.t?`<div class="note">${esc(it.t)}</div>`:''}</div>
+        ${owner?`<button class="del" data-i="${i}" aria-label="Удалить">×</button>`:''}</div>`).join('');
+    box.querySelectorAll('.del').forEach(x => x.onclick = () => delItem(+x.dataset.i));
+  } else {
+    box.innerHTML = `<div class="empty">${dayData && dayData.none ? 'В этот день ничего не делал' : 'Пока ничего не добавлено'}</div>`;
+  }
+}
+async function saveDay(next){
+  const key = iso(curDay), prev = DB.days[key];
+  if (!next || (!next.none && !isWork(next))) next = null;
+  if (next) DB.days[key] = next; else delete DB.days[key];
+  renderDay();
+  try { await sync('saveDay', {date:key, data:next}); return true; }
+  catch(e){ if (prev) DB.days[key]=prev; else delete DB.days[key]; renderDay(); return false; }
+}
+let busy = false;
+async function addItem(){
+  if (busy) return;
+  const n = $('fNum').value.trim().replace(/^№\s*/,'');
+  const t = $('fNote').value.trim();
+  if (!n && !t) { toast('Впиши номер или что сделано'); return; }
+  const base = isWork(dayData) ? dayData.it.slice() : [];
+  base.push({n, t});
+  busy = true; $('fAdd').textContent='Сохраняю…';
+  const ok = await saveDay({it:base});
+  busy = false; $('fAdd').textContent='Добавить';
+  if (ok) { $('fNum').value=''; $('fNote').value=''; haptic('success'); toast('Добавлено'); }
+}
+function confirmBox(msg){
+  return new Promise(res => {
+    if (inTG && tg.showConfirm) { try { tg.showConfirm(msg, ok=>res(ok)); return; } catch(e){} }
+    res(window.confirm(msg));
+  });
+}
+async function delItem(i){
+  if (!(await confirmBox('Удалить эту запись?'))) return;
+  const it = dayData.it.slice(); it.splice(i,1);
+  await saveDay(it.length ? {it} : null);
+}
+async function markNone(){
+  if (isWork(dayData) && !(await confirmBox('За этот день уже есть записи. Удалить их и отметить «Ничего не делал»?'))) return;
+  if (await saveDay({none:true})) haptic('warning');
+}
+function dayText(){
+  const lines = [`📅 ${WD[wdi(curDay)]}, ${full(curDay)}`];
+  if (isWork(dayData)) { dayData.it.forEach(it => lines.push(`✅ ${itemText(it)}`)); lines.push(`💰 ${money(RATE)}`); }
+  else lines.push('❌ Ничего не делал');
+  return lines.join('\n');
+}
+
+/* ====== Неделя ====== */
+let weekDays = [];
+function renderWeek(){
+  const m = curWeek, end = addDays(m,6);
+  const days = [...Array(7)].map((_,i)=>DB.days[iso(addDays(m,i))]||null);
+  const paid = DB.paid.has(iso(m));
+  weekDays = days;
+  const isCur = iso(m)===iso(monday(today()));
+  $('wTitle').textContent = `${short(m)} – ${short(end)}.${end.getFullYear()}`;
+  $('wSub').textContent = isCur ? 'текущая неделя' : 'неделя';
+  $('wToday').classList.toggle('hidden', isCur);
+
+  const tIso = iso(today());
+  $('wStrip').innerHTML = days.map((d,i)=>{
+    const dt = addDays(m,i);
+    const cls = isWork(d) ? 'c-work' : (d && d.none ? 'c-none' : 'c-empty');
+    const val = isWork(d) ? d.it.length : (d && d.none ? '0' : '');
+    return `<button class="dcell ${iso(dt)===tIso?'cur':''}" data-i="${i}">
+      <span class="wd">${WD[i]}</span><span class="circle ${cls}">${val}</span><span class="dd">${dt.getDate()}</span></button>`;
+  }).join('');
+  $('wStrip').querySelectorAll('.dcell').forEach(c => c.onclick = () => { curDay = addDays(m, +c.dataset.i); showTab('day'); });
+
+  const workDays = days.filter(isWork).length;
+  const reports = days.reduce((s,d)=>s+(isWork(d)?d.it.length:0),0);
+  $('sDays').textContent = `${workDays}/7`;
+  $('sReports').textContent = reports;
+  $('sMoney').textContent = num(workDays*RATE);
+
+  const max = Math.max(1, ...days.map(d=>isWork(d)?d.it.length:0));
+  $('wBars').innerHTML = days.map((d,i)=>{
+    const n = isWork(d)?d.it.length:0;
+    return `<div class="bar"><span class="n">${n||''}</span><div class="b ${n?'':'zero'}" style="height:${n? Math.max(12, n/max*90):4}px"></div><span class="w">${WD[i]}</span></div>`;
+  }).join('');
+
+  $('wList').innerHTML = days.map((d,i)=>{
+    const dt = addDays(m,i);
+    let s;
+    if (isWork(d)) s = d.it.map(it=>esc(itemText(it))).join('<br>');
+    else if (d && d.none) s = 'ничего не делал';
+    else s = '—';
+    return `<div class="dayline"><div class="h">${WD[i]}, ${short(dt)} ${isWork(d)?'✅':''}</div><div class="s">${s}</div></div>`;
+  }).join('');
+
+  $('wPaid').classList.toggle('on', paid);
+  $('wPaid').disabled = ROLE!=='owner';
+  $('inviteSub').textContent = VIEWERS.length ? `Уже смотрит: ${VIEWERS.join(', ')}` : 'Отправь ему ссылку — он сможет только смотреть';
+  renderDebt();
+}
+function weekText(){
+  const m = curWeek, end = addDays(m,6);
+  const lines = [`📋 Отчёт за неделю ${short(m)}–${full(end)}`, ''];
+  weekDays.forEach((d,i)=>{
+    const dt = addDays(m,i);
+    const head = `${WD[i]} ${short(dt)}`;
+    if (isWork(d)) lines.push(`✅ ${head} — ${d.it.map(itemText).join('; ')}`);
+    else if (d && d.none) lines.push(`❌ ${head} — ничего не делал`);
+    else lines.push(`▫️ ${head} — нет записи`);
+  });
+  const wd = weekDays.filter(isWork).length;
+  const rep = weekDays.reduce((s,d)=>s+(isWork(d)?d.it.length:0),0);
+  lines.push('', `Рабочих дней: ${wd} из 7`, `Отчётов: ${rep}`, `💰 К оплате: ${money(wd*RATE)}`);
+  return lines.join('\n');
+}
+async function togglePaid(){
+  if (ROLE!=='owner') return;
+  const k = iso(curWeek), on = !DB.paid.has(k);
+  on ? DB.paid.add(k) : DB.paid.delete(k);
+  renderWeek();
+  try { await sync('setPaid', {monday:k, paid:on}); haptic('success'); }
+  catch(e){ on ? DB.paid.delete(k) : DB.paid.add(k); renderWeek(); }
+}
+function renderDebt(){
+  let sum = 0; const weeks = new Set();
+  Object.keys(DB.days).forEach(k=>{
+    if (!isWork(DB.days[k])) return;
+    const w = iso(monday(parse(k)));
+    if (DB.paid.has(w)) return;
+    sum += RATE; weeks.add(w);
+  });
+  $('debtV').textContent = money(sum);
+  $('debtV').classList.toggle('ok', sum===0);
+  $('debtSub').textContent = sum ? `недель без оплаты: ${weeks.size}` : 'всё оплачено';
+}
+
+/* ====== Отправка ====== */
+function share(text){
+  const url = 'https://t.me/share/url?url=' + encodeURIComponent(' ') + '&text=' + encodeURIComponent(text);
+  if (inTG && tg.openTelegramLink) { try { tg.openTelegramLink(url); return; } catch(e){} }
+  copy(text);
+}
+async function copy(text){
+  try { await navigator.clipboard.writeText(text); toast('Скопировано'); }
+  catch(e){
+    const ta=document.createElement('textarea'); ta.value=text; document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); toast('Скопировано'); } catch(_){ toast('Не удалось скопировать'); }
+    ta.remove();
+  }
+}
+function invite(){
+  if (!INVITE) { toast('Ссылка ещё не готова'); return; }
+  const link = `https://t.me/${BOT_USERNAME}?startapp=${INVITE}`;
+  share(`Здесь мои ежедневные отчёты по работе и сумма к оплате. Открой: ${link}`);
+}
+
+/* ====== Утилиты и события ====== */
+function $(id){ return document.getElementById(id); }
+let tt; function toast(s){ const t=$('toast'); t.textContent=s; t.classList.add('on'); clearTimeout(tt); tt=setTimeout(()=>t.classList.remove('on'),1800); }
+
+$('dPrev').onclick = () => { curDay = addDays(curDay,-1); renderDay(); };
+$('dNext').onclick = () => { curDay = addDays(curDay, 1); renderDay(); };
+$('dToday').onclick = () => { curDay = today(); renderDay(); };
+$('fAdd').onclick = addItem;
+$('fNone').onclick = markNone;
+$('dShare').onclick = () => share(dayText());
+document.querySelectorAll('.chip').forEach(c => c.onclick = () => {
+  const f = $('fNote'); const v = c.textContent.toLowerCase();
+  f.value = f.value.trim() ? f.value.trim().replace(/,$/,'') + ', ' + v : c.textContent;
+});
+$('wPrev').onclick = () => { curWeek = addDays(curWeek,-7); renderWeek(); };
+$('wNext').onclick = () => { curWeek = addDays(curWeek, 7); renderWeek(); };
+$('wToday').onclick = () => { curWeek = monday(today()); renderWeek(); };
+$('wPaid').onclick = togglePaid;
+$('wShare').onclick = () => share(weekText());
+$('wCopy').onclick = () => copy(weekText());
+$('inviteBtn').onclick = invite;
+
+function applyRole(){
+  const viewer = ROLE==='viewer';
+  ['addCard','fNone','dShare'].forEach(id=>$(id).classList.toggle('hidden', viewer));
+  $('inviteCard').classList.toggle('hidden', ROLE!=='owner' || !inTG);
+  $('wShare').classList.toggle('hidden', viewer);
+  if (viewer) {
+    $('banner').textContent = `👀 Отчёты ${OWNER_NAME||'сотрудника'} · только просмотр`;
+    $('banner').classList.remove('hidden');
+  }
+}
+
+async function load(){
+  if (!inTG) {
+    $('banner').textContent = 'Демо-режим: данные не сохраняются. Открой через бота в Telegram.';
+    $('banner').classList.remove('hidden');
+    applyRole(); $('loading').classList.add('hidden'); showTab('day'); return;
+  }
+  try {
+    const j = await api('load');
+    ROLE = j.role; OWNER_NAME = j.ownerName || '';
+    DB.days = j.days || {}; DB.paid = new Set(j.paid || []);
+    applyRole();
+    $('loading').classList.add('hidden');
+    showTab(ROLE==='viewer' ? 'week' : 'day');
+  } catch(e){
+    const m = String(e.message);
+    $('loading').textContent = m==='noaccess'
+      ? 'Нет доступа. Попроси ссылку-приглашение у владельца.'
+      : 'Не удалось загрузить данные. Проверь интернет и открой ещё раз.';
+  }
+}
+// дядя видит свежие данные, когда возвращается в приложение
+document.addEventListener('visibilitychange', async ()=>{
+  if (document.visibilityState!=='visible' || !inTG || ROLE!=='viewer') return;
+  try { const j = await api('load'); DB.days=j.days||{}; DB.paid=new Set(j.paid||[]);
+    $('v-week').classList.contains('hidden') ? renderDay() : renderWeek(); } catch(e){}
+});
+load();
+</script>
+</body>
+</html>

@@ -39,7 +39,7 @@
   .b-empty{border:1.5px dashed var(--hint);color:var(--hint)}
   .center{text-align:center}
   h3{margin:0 0 10px;font-size:15px}
-  .item{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--bg2)}
+  .item{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--bg2)}
   .item:first-child{border-top:0}
   .item .dot{width:8px;height:8px;border-radius:50%;background:var(--green);margin-top:7px;flex:none}
   .item .txt{flex:1}
@@ -101,6 +101,15 @@
   .dayline{display:flex;justify-content:space-between;gap:10px}
   .dayline .l{flex:1;min-width:0}
   .dayline .r{text-align:right;font-size:13px}
+  .stepper{display:flex;align-items:center;justify-content:space-between;background:var(--bg2);border-radius:14px;padding:6px}
+  .st-btn{width:44px;height:44px;border:0;border-radius:11px;background:var(--bg);color:var(--accent);font-size:24px;font-weight:600;line-height:1}
+  .st-btn:disabled{opacity:.35}
+  .st-val{display:flex;align-items:baseline;gap:6px}
+  .st-val span{font-size:26px;font-weight:800}
+  .st-val small{font-size:14px;color:var(--hint)}
+  .cnt{flex:none;min-width:40px;height:40px;padding:0 6px;border-radius:12px;background:var(--green-soft);color:var(--green);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+  .cnt b{font-size:17px}
+  .cnt i{font-style:normal;font-size:9px;margin-top:2px}
   .hidden{display:none !important}
   .banner{font-size:14px;text-align:center;color:var(--hint)}
   .loading{position:fixed;inset:0;background:var(--bg2);display:flex;align-items:center;justify-content:center;color:var(--hint);font-size:15px;z-index:9}
@@ -154,11 +163,15 @@
     </div>
 
     <div class="card" id="addCard">
-      <h3>Добавить отчёт</h3>
-      <label>Номер отчёта</label>
-      <input id="fNum" inputmode="numeric" placeholder="например, 125">
+      <h3>Добавить работу</h3>
+      <label>Сколько отчётов</label>
+      <div class="stepper">
+        <button class="st-btn" id="fMinus" aria-label="Меньше">−</button>
+        <div class="st-val"><span id="fCount">1</span><small id="fCountW">отчёт</small></div>
+        <button class="st-btn" id="fPlus" aria-label="Больше">+</button>
+      </div>
       <label>Что сделано</label>
-      <textarea id="fNote" maxlength="200" placeholder="что было сделано"></textarea>
+      <textarea id="fNote" maxlength="300" placeholder="например: отчёт №11114 (машина), расчётная часть и доработка"></textarea>
       <button class="btn btn-main" id="fAdd">Добавить</button>
       <button class="btn btn-soft" id="fNone">Ничего не делал</button>
     </div>
@@ -284,7 +297,11 @@ const isWork = day => !!(day && day.it && day.it.length);
 const dayAmount = d => !isWork(d) ? 0 : (d.r && d.r.st==='fix' ? d.r.amt : RATE);
 const revMark = d => !isWork(d) ? '' : (!d.r ? '⏳' : (d.r.st==='ok' ? '✅' : '✏️'));
 const revText = d => !d.r ? 'ждёт проверки' : (d.r.st==='ok' ? 'одобрено' : 'сумма изменена');
-const itemText = it => (it.n ? `Отчёт №${it.n}` : 'Работа') + (it.t ? ` (${it.t})` : '');
+const plural = (n, a, b, c) => { const m10=n%10, m100=n%100; return m10===1&&m100!==11 ? a : (m10>=2&&m10<=4&&(m100<10||m100>=20) ? b : c); };
+const repW = n => plural(n,'отчёт','отчёта','отчётов');
+const itemCount = it => it.k ? it.k : 1;
+const dayReports = d => isWork(d) ? d.it.reduce((s,it)=>s+itemCount(it),0) : 0;
+const itemText = it => it.k ? `${it.k} ${repW(it.k)}${it.t ? ': ' + it.t : ''}` : (it.n ? `Отчёт №${it.n}` : 'Работа') + (it.t ? ` (${it.t})` : '');
 
 let curDay = today();
 let curWeek = monday(today());
@@ -317,8 +334,8 @@ function renderDay(){
   const owner = ROLE==='owner';
   if (isWork(dayData)) {
     box.innerHTML = dayData.it.map((it,i)=>`
-      <div class="item"><span class="dot"></span>
-        <div class="txt"><div class="num">${it.n?'Отчёт №'+esc(it.n):'Работа'}</div>${it.t?`<div class="note">${esc(it.t)}</div>`:''}</div>
+      <div class="item"><span class="cnt"><b>${itemCount(it)}</b><i>отч.</i></span>
+        <div class="txt"><div class="num">${it.k ? itemCount(it)+' '+repW(itemCount(it)) : (it.n?'Отчёт №'+esc(it.n):'Работа')}</div>${it.t?`<div class="note">${esc(it.t)}</div>`:''}</div>
         ${owner?`<button class="del" data-i="${i}" aria-label="Удалить">×</button>`:''}</div>`).join('');
     box.querySelectorAll('.del').forEach(x => x.onclick = () => delItem(+x.dataset.i));
   } else {
@@ -354,17 +371,23 @@ async function saveDay(next){
   catch(e){ if (prev) DB.days[key]=prev; else delete DB.days[key]; renderDay(); return false; }
 }
 let busy = false;
+let fCount = 1;
+function setCount(n){
+  fCount = Math.max(1, Math.min(50, n));
+  $('fCount').textContent = fCount; $('fCountW').textContent = repW(fCount);
+  $('fMinus').disabled = fCount<=1;
+}
 async function addItem(){
   if (busy) return;
-  const n = $('fNum').value.trim().replace(/^№\s*/,'');
+  const k = fCount;
   const t = $('fNote').value.trim();
-  if (!n && !t) { toast('Впиши номер или что сделано'); return; }
+  if (!t) { toast('Напиши, что сделано'); return; }
   const base = isWork(dayData) ? dayData.it.slice() : [];
-  base.push({n, t});
+  base.push({k, t});
   busy = true; $('fAdd').textContent='Сохраняю…';
   const ok = await saveDay({it:base});
   busy = false; $('fAdd').textContent='Добавить';
-  if (ok) { $('fNum').value=''; $('fNote').value=''; haptic('success'); toast('Добавлено'); }
+  if (ok) { setCount(1); $('fNote').value=''; haptic('success'); toast('Добавлено'); }
 }
 function confirmBox(msg){
   return new Promise(res => {
@@ -404,21 +427,21 @@ function renderWeek(){
   $('wStrip').innerHTML = days.map((d,i)=>{
     const dt = addDays(m,i);
     const cls = isWork(d) ? 'c-work' : (d && d.none ? 'c-none' : 'c-empty');
-    const val = isWork(d) ? d.it.length : (d && d.none ? '0' : '');
+    const val = isWork(d) ? dayReports(d) : (d && d.none ? '0' : '');
     return `<button class="dcell ${iso(dt)===tIso?'cur':''}" data-i="${i}">
       <span class="wd">${WD[i]}</span><span class="circle ${cls}">${val}</span><span class="dd">${dt.getDate()}</span></button>`;
   }).join('');
   $('wStrip').querySelectorAll('.dcell').forEach(c => c.onclick = () => { curDay = addDays(m, +c.dataset.i); showTab('day'); });
 
   const workDays = days.filter(isWork).length;
-  const reports = days.reduce((s,d)=>s+(isWork(d)?d.it.length:0),0);
+  const reports = days.reduce((s,d)=>s+dayReports(d),0);
   $('sDays').textContent = `${workDays}/7`;
   $('sReports').textContent = reports;
   $('sMoney').textContent = num(days.reduce((s,d)=>s+dayAmount(d),0));
 
-  const max = Math.max(1, ...days.map(d=>isWork(d)?d.it.length:0));
+  const max = Math.max(1, ...days.map(dayReports));
   $('wBars').innerHTML = days.map((d,i)=>{
-    const n = isWork(d)?d.it.length:0;
+    const n = dayReports(d);
     return `<div class="bar"><span class="n">${n||''}</span><div class="b ${n?'':'zero'}" style="height:${n? Math.max(12, n/max*90):4}px"></div><span class="w">${WD[i]}</span></div>`;
   }).join('');
 
@@ -449,7 +472,7 @@ function weekText(){
     else lines.push(`▫️ ${head} — нет записи`);
   });
   const wd = weekDays.filter(isWork).length;
-  const rep = weekDays.reduce((s,d)=>s+(isWork(d)?d.it.length:0),0);
+  const rep = weekDays.reduce((s,d)=>s+dayReports(d),0);
   lines.push('', `Рабочих дней: ${wd} из 7`, `Отчётов: ${rep}`, `💰 К оплате: ${money(weekDays.reduce((s,d)=>s+dayAmount(d),0))}`);
   return lines.join('\n');
 }
@@ -502,6 +525,9 @@ $('dPrev').onclick = () => { curDay = addDays(curDay,-1); renderDay(); };
 $('dNext').onclick = () => { curDay = addDays(curDay, 1); renderDay(); };
 $('dToday').onclick = () => { curDay = today(); renderDay(); };
 $('fAdd').onclick = addItem;
+$('fMinus').onclick = () => { setCount(fCount-1); haptic('success'); };
+$('fPlus').onclick = () => { setCount(fCount+1); haptic('success'); };
+setCount(1);
 $('fNone').onclick = markNone;
 $('dShare').onclick = () => share(dayText());
 $('wPrev').onclick = () => { curWeek = addDays(curWeek,-7); renderWeek(); };

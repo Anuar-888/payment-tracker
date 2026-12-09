@@ -50,8 +50,6 @@
   label{display:block;font-size:13px;color:var(--hint);margin:8px 0 4px}
   input,textarea{width:100%;border:0;background:var(--bg2);color:var(--text);border-radius:12px;padding:11px 12px;font:inherit;outline:none}
   textarea{resize:none;min-height:64px}
-  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-  .chip{border:0;background:var(--bg2);color:var(--text);padding:6px 10px;border-radius:999px;font-size:13px}
   .btn{display:block;width:100%;border:0;border-radius:12px;padding:13px;font:inherit;font-weight:600;margin-top:10px}
   .btn-main{background:var(--accent);color:var(--accent-text)}
   .btn-soft{background:var(--bg2);color:var(--text)}
@@ -132,16 +130,7 @@
       <label>Номер отчёта</label>
       <input id="fNum" inputmode="numeric" placeholder="например, 125">
       <label>Что сделано</label>
-      <textarea id="fNote" maxlength="200" placeholder="расчётная часть, доработка…"></textarea>
-      <div class="chips">
-        <button class="chip">Новый отчёт</button>
-        <button class="chip">Расчётная часть</button>
-        <button class="chip">Доработка</button>
-        <button class="chip">Изменения</button>
-        <button class="chip">Аналоги</button>
-        <button class="chip">Фото</button>
-        <button class="chip">Договор</button>
-      </div>
+      <textarea id="fNote" maxlength="200" placeholder="что было сделано"></textarea>
       <button class="btn btn-main" id="fAdd">Добавить</button>
       <button class="btn btn-soft" id="fNone">Ничего не делал</button>
     </div>
@@ -182,7 +171,7 @@
 
     <div class="card">
       <div class="paid">
-        <div><b>Неделя оплачена</b><div class="t2" style="color:var(--hint);font-size:13px">отметь, когда дядя заплатит</div></div>
+        <div><b>Неделя оплачена</b><div class="t2" style="color:var(--hint);font-size:13px">отметь, когда руководитель заплатит</div></div>
         <button class="switch" id="wPaid"></button>
       </div>
     </div>
@@ -193,14 +182,14 @@
     </div>
 
     <div class="card hidden" id="inviteCard">
-      <b>Доступ для дяди</b>
+      <b>Доступ для руководителя</b>
       <div style="color:var(--hint);font-size:13px;margin-top:2px" id="inviteSub">Отправь ему ссылку — он сможет только смотреть</div>
-      <button class="btn btn-soft" id="inviteBtn">Пригласить дядю</button>
+      <button class="btn btn-soft" id="inviteBtn">Пригласить руководителя</button>
     </div>
 
     <div class="row2">
       <button class="btn btn-soft" id="wCopy">Копировать</button>
-      <button class="btn btn-green" id="wShare">Отправить дяде</button>
+      <button class="btn btn-green" id="wShare">Отправить руководителю</button>
     </div>
   </section>
 </div>
@@ -460,10 +449,6 @@ $('dToday').onclick = () => { curDay = today(); renderDay(); };
 $('fAdd').onclick = addItem;
 $('fNone').onclick = markNone;
 $('dShare').onclick = () => share(dayText());
-document.querySelectorAll('.chip').forEach(c => c.onclick = () => {
-  const f = $('fNote'); const v = c.textContent.toLowerCase();
-  f.value = f.value.trim() ? f.value.trim().replace(/,$/,'') + ', ' + v : c.textContent;
-});
 $('wPrev').onclick = () => { curWeek = addDays(curWeek,-7); renderWeek(); };
 $('wNext').onclick = () => { curWeek = addDays(curWeek, 7); renderWeek(); };
 $('wToday').onclick = () => { curWeek = monday(today()); renderWeek(); };
@@ -503,7 +488,7 @@ async function load(){
       : 'Не удалось загрузить данные. Проверь интернет и открой ещё раз.';
   }
 }
-// дядя видит свежие данные, когда возвращается в приложение
+// руководитель видит свежие данные, когда возвращается в приложение
 document.addEventListener('visibilitychange', async ()=>{
   if (document.visibilityState!=='visible' || !inTG || ROLE!=='viewer') return;
   try { const j = await api('load'); DB.days=j.days||{}; DB.paid=new Set(j.paid||[]);
